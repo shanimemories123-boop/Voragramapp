@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voragram</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* ================= BASE UI VALUES ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Roboto', sans-serif; background-color: #fff; color: #262626; display: flex; flex-direction: column; align-items: center; padding-bottom: 60px; }
+
+        /* --- Top Navbar --- */
+        .top-navbar { width: 100%; max-width: 500px; height: 54px; background-color: #fff; border-bottom: 1px solid #dbdbdb; position: fixed; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; z-index: 10; }
+        .top-navbar .logo { font-size: 24px; font-weight: 700; font-style: italic; font-family: serif; cursor: pointer; }
+        .top-navbar .header-title { font-size: 18px; font-weight: 700; }
+        .nav-icons i { font-size: 22px; margin-left: 18px; cursor: pointer; position: relative; }
+        .notification-badge { position: absolute; top: -4px; right: -6px; background-color: #ed4956; color: #fff; border-radius: 50%; padding: 2px 5px; font-size: 9px; font-weight: 700; }
+
+        /* --- Master Screen Handler --- */
+        .app-view { margin-top: 54px; width: 100%; max-width: 500px; display: none; }
+        .app-view.active-screen { display: block; }
+
+        /* ================= HOME FEED & STORIES ================= */
+        .stories-container { padding: 12px 8px; border-bottom: 1px solid #efefef; display: flex; gap: 12px; overflow-x: auto; align-items: center; }
+        .stories-container::-webkit-scrollbar { display: none; }
+        .story { display: flex; flex-direction: column; align-items: center; font-size: 11px; min-width: 68px; cursor: pointer; position: relative; }
+        .story-ring { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); display: flex; justify-content: center; align-items: center; margin-bottom: 4px; }
+        .story.my-own-story .story-ring { background: #dbdbdb; }
+        .story.my-own-story.has-active-story .story-ring { background: linear-gradient(45deg, #0095f6, #00d26a); }
+        .story img { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; }
+        .add-story-overlay-btn { position: absolute; bottom: 16px; right: 8px; width: 18px; height: 18px; background-color: #0095f6; color: #fff; border-radius: 50%; border: 2px solid #fff; display: flex; justify-content: center; align-items: center; font-size: 10px; font-weight: 900; }
+
+        /* --- Full Screen Story Viewer Overlay --- */
+        .story-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #1a1a1a; z-index: 100; display: none; flex-direction: column; justify-content: center; align-items: center; }
+        .story-progress-bar { width: 90%; max-width: 460px; height: 3px; background-color: rgba(255,255,255,0.3); position: absolute; top: 20px; border-radius: 2px; overflow: hidden; }
+        .story-progress-fill { width: 0%; height: 100%; background-color: #fff; }
+        .story-header { width: 90%; max-width: 460px; position: absolute; top: 35px; display: flex; justify-content: space-between; align-items: center; color: #fff; font-size: 14px; font-weight: 500; }
+        .story-header-left { display: flex; align-items: center; }
+        .story-header-left img { width: 32px; height: 32px; border-radius: 50%; margin-right: 10px; }
+        .story-close { font-size: 24px; cursor: pointer; color: #fff; background: none; border: none; }
+        .story-content-target { width: 100%; max-width: 500px; max-height: 80vh; object-fit: contain; }
+
+        /* --- Posts Layout --- */
+        .post { border-bottom: 1px solid #efefef; padding-bottom: 12px; margin-bottom: 10px; width: 100%; }
+        .post-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; }
+        .post-user-info { display: flex; align-items: center; cursor: pointer; }
+        .post-user-info img { width: 32px; height: 32px; border-radius: 50%; margin-right: 8px; object-fit: cover; }
+        .username { font-weight: 500; font-size: 13px; }
+        .repost-badge { font-size: 11px; color: #8e8e8e; padding: 4px 12px; display: flex; align-items: center; gap: 4px; background: #fafafa; border-bottom: 1px solid #f0f0f0; }
+        .post-media { width: 100%; height: auto; aspect-ratio: 1/1; object-fit: cover; background-color: #000; }
+        .post-actions { padding: 8px 12px; display: flex; justify-content: space-between; }
+        .action-left i { font-size: 22px; margin-right: 14px; cursor: pointer; }
+        .fa-heart.liked { color: #ed4956; font-weight: 900; animation: pop 0.2s ease; }
+        .fa-retweet.reposted { color: #00d26a; animation: pop 0.2s ease; }
+        @keyframes pop { 50% { transform: scale(1.2); } }
+        .post-content { padding: 0 12px 8px 12px; font-size: 13px; }
+        .likes-count { font-weight: 500; margin-bottom: 4px; display: block; cursor: pointer; color: #0095f6; }
+        .comments-list { margin-top: 6px; list-style: none; }
+        .comment-item { margin-bottom: 2px; font-size: 13px; }
+        .view-all-comments-trigger { font-size: 13px; color: #8e8e8e; cursor: pointer; margin-top: 4px; display: block; }
+
+        /* ================= POPUP SYSTEM MODALS (COMMON SHEET) ================= */
+        .generic-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 150; display: none; justify-content: center; align-items: center; padding: 20px; }
+        .generic-modal-box { width: 100%; max-width: 420px; background: #fff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; animation: zoomIn 0.2s ease; }
+        @keyframes zoomIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-box-header { padding: 14px 16px; border-bottom: 1px solid #efefef; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 16px; }
+        .modal-box-header .close-modal-icon { cursor: pointer; font-size: 18px; background: none; border: none; }
+        .modal-box-body { padding: 16px; overflow-y: auto; max-height: 60vh; }
+        
+        /* Edit Profile Input Styles */
+        .form-group { margin-bottom: 14px; display: flex; flex-direction: column; gap: 4px; }
+        .form-group label { font-size: 12px; font-weight: 500; color: #8e8e8e; }
+        .form-group input, .form-group textarea { padding: 10px; border: 1px solid #dbdbdb; border-radius: 6px; outline: none; font-size: 13px; font-family: inherit; }
+        .modal-action-btn { width: 100%; background: #0095f6; color: #fff; padding: 12px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+        /* Following list Row formatting */
+        .following-list-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #fafafa; }
+        .following-list-item:last-child { border-bottom: none; }
+        .user-row-meta { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .user-row-meta img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+        .user-row-names { display: flex; flex-direction: column; }
+        .user-row-username { font-weight: 700; font-size: 13px; }
+        .user-row-fullname { font-size: 12px; color: #8e8e8e; }
+        .unfollow-action-btn { background: #efefef; color: #262626; border: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer; }
+
+        /* ================= BOTTOM SHEET SLIDE UP MODAL (FOR COMMENTS) ================= */
+        .comments-drawer-overlay { position: fixed; bottom: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; display: none; justify-content: center; align-items: flex-end; }
+        .comments-drawer-container { width: 100%; max-width: 500px; height: 75vh; background: #fff; border-top-left-radius: 16px; border-top-right-radius: 16px; display: flex; flex-direction: column; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .drawer-header { padding: 14px; border-bottom: 1px solid #efefef; display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+        .drawer-header .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; }
+        .drawer-stream { flex-grow: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .drawer-comment-node { display: flex; gap: 10px; font-size: 13px; align-items: flex-start; }
+        .drawer-comment-node img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+        .drawer-input-bar { display: flex; border-top: 1px solid #efefef; padding: 12px; background: #fff; gap: 10px; align-items: center; }
+        .drawer-field { flex-grow: 1; border: 1px solid #dbdbdb; padding: 10px 14px; border-radius: 20px; outline: none; font-size: 13px; }
+        .drawer-submit-btn { background: none; border: none; color: #0095f6; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .drawer-submit-btn:disabled { opacity: 0.4; }
+
+        /* ================= SEARCH EXPLORER VIEW ================= */
+        .search-wrapper { padding: 10px; }
+        .search-bar-input { width: 100%; padding: 8px 12px; border-radius: 8px; border: none; background-color: #efefef; font-size: 14px; outline: none; margin-bottom: 10px; }
+        .explore-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+        .explore-grid img, .explore-grid video { width: 100%; aspect-ratio: 1/1; object-fit: cover; cursor: pointer; background-color: #000; }
+
+        /* ================= NOTIFICATIONS LOG VIEW OVERLAY ================= */
+        .notif-screen-overlay { position: fixed; top: 54px; left: 0; width: 100%; height: calc(100vh - 104px); background-color: #fff; z-index: 50; display: none; flex-direction: column; align-items: center; }
+        .notif-container { width: 100%; max-width: 500px; padding: 16px; overflow-y: auto; }
+        .notif-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #fafafa; font-size: 13px; }
+        .notif-item img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+        .notif-timestamp { color: #8e8e8e; font-size: 11px; margin-left: auto; }
+
+        /* ================= UPLOAD STUDIO VIEW ================= */
+        .upload-wrapper { padding: 30px 20px; text-align: center; }
+        .preview-box { width: 100%; aspect-ratio: 1/1; background-color: #f0f0f0; border: 2px dashed #dbdbdb; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #8e8e8e; margin-bottom: 16px; position: relative; overflow: hidden; }
+        .preview-box img, .preview-box video { width: 100%; height: 100%; object-fit: cover; position: absolute; top:0; left:0; display:none; background: #000; }
+        .file-select-btn { background-color: #0095f6; color: #fff; padding: 12px 20px; border: none; border-radius: 6px; font-weight: 500; cursor: pointer; margin-bottom: 15px; display: inline-block; width: 100%; text-align: center; }
+        .hidden-input { display: none; }
+        .caption-textarea { width: 100%; height: 80px; border: 1px solid #dbdbdb; border-radius: 6px; padding: 10px; font-family: inherit; resize: none; outline: none; margin-bottom: 15px; }
+        .share-btn { width: 100%; background-color: #00d26a; color: #fff; padding: 12px; border: none; border-radius: 6px; font-weight: 700; font-size: 15px; cursor: pointer; }
+
+        /* ================= DIRECT MESSAGES CHAT ARCHITECTURE ================= */
+        .dm-list-item { display: flex; align-items: center; padding: 12px; border-bottom: 1px solid #f9f9f9; cursor: pointer; }
+        .dm-list-item img { width: 46px; height: 46px; border-radius: 50%; margin-right: 12px; object-fit: cover; }
+        .dm-info { flex-grow: 1; }
+        .dm-name { font-weight: 500; font-size: 14px; }
+        .dm-preview { font-size: 12px; color: #8e8e8e; margin-top: 2px; }
+
+        .chat-window { position: fixed; top: 54px; width: 100%; max-width: 500px; height: calc(100vh - 104px); background-color: #fff; z-index: 5; display: none; flex-direction: column; }
+        .chat-messages-stream { flex-grow: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg-bubble { max-width: 75%; padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+        .msg-bubble.sent { background-color: #3797f0; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .msg-bubble.received { background-color: #efefef; color: #262626; align-self: flex-start; border-bottom-left-radius: 4px; }
+        
+        .voice-note-bubble { display: flex; align-items: center; gap: 10px; width: 220px; }
+        .voice-note-bubble i { font-size: 18px; cursor: pointer; }
+        .voice-wave-bar { flex-grow: 1; height: 4px; background: rgba(255,255,255,0.4); border-radius: 2px; position: relative; }
+        
+        .chat-input-bar { display: flex; padding: 10px; border-top: 1px solid #efefef; background-color: #fff; align-items: center; gap: 8px; }
+        .chat-input-field { flex-grow: 1; padding: 10px 16px; border: 1px solid #dbdbdb; border-radius: 20px; outline: none; font-size: 14px; }
+        
+        .mic-hold-btn { width: 40px; height: 40px; border-radius: 50%; background-color: #efefef; border: none; display: flex; justify-content: center; align-items: center; font-size: 16px; cursor: pointer; color: #262626; transition: all 0.2s; }
+        .chat-send-btn { background: none; border: none; color: #0095f6; font-weight: 700; font-size: 14px; cursor: pointer; display: none; }
+
+        /* ================= UNIVERSAL PROFILE TEMPLATE SCREEN ================= */
+        .profile-meta-row { display: flex; align-items: center; padding: 16px; }
+        .profile-avatar-wrapper img { width: 78px; height: 78px; border-radius: 50%; object-fit: cover; margin-right: 24px; }
+        .stats-group { display: flex; justify-content: space-around; flex-grow: 1; text-align: center; }
+        .stat-clickable { cursor: pointer; display: flex; flex-direction: column; }
+        .stat-num { font-weight: 700; font-size: 16px; }
+        .stat-label { font-size: 12px; color: #8e8e8e; }
+        .profile-bio { padding: 0 16px 16px 16px; font-size: 13px; line-height: 1.4; }
+        .profile-bio h1 { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+        
+        .profile-actions-row { display: flex; padding: 0 16px 16px 16px; gap: 8px; }
+        .profile-btn { flex: 1; padding: 8px; border: 1px solid #dbdbdb; border-radius: 4px; font-size: 13px; font-weight: 500; background: #fff; text-align: center; cursor: pointer; }
+        
+        .profile-gallery-tabs { display: flex; border-top: 1px solid #dbdbdb; justify-content: space-around; padding: 10px 0; font-size: 18px; color: #8e8e8e; }
+        .profile-gallery-tabs i.active-tab { color: #262626; }
+
+        /* ================= BOTTOM FIXED NAVIGATION ================= */
+        .bottom-nav { width: 100%; max-width: 500px; height: 50px; background-color: #fff; border-top: 1px solid #dbdbdb; position: fixed; bottom: 0; display: flex; justify-content: space-around; align-items: center; z-index: 10; }
+        .bottom-nav i, .bottom-nav img { font-size: 22px; cursor: pointer; color: #262626; }
+        .bottom-nav img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid transparent; }
+        .bottom-nav .active-icon { font-weight: 900; transform: scale(1.05); }
+        .bottom-nav img.active-icon { border-color: #262626; }
+    </style>
+</head>
+<body>
+
+    <!-- MASTER TOP NAVBAR HEADER -->
+    <header class="top-navbar">
+        <div class="logo" id="header-branding" onclick="switchTab('feed')">Instagram</div>
+        <div class="header-title" id="header-title-text" style="display: none;">Explorer</div>
+        <div class="nav-icons" id="header-actions">
+            <i class="fa-regular fa-heart" onclick="toggleNotificationView()"><span class="notification-badge" id="notif-count-ui">3</span></i>
+            <i class="fa-regular fa-paper-plane" onclick="switchTab('messages')"></i>
+        </div>
+    </header>
+
+    <!-- INTERACTIVE POPUP MODAL SCREEN: EDIT PROFILE WINDOW -->
+    <div class="generic-modal-overlay" id="edit-profile-modal-view">
+        <div class="generic-modal-box">
+            <div class="modal-box-header">
+                <span>Edit Profile</span>
+                <button class="close-modal-icon" onclick="closeEditProfileModal()">&times;</button>
+            </div>
+            <div class="modal-box-body">
+                <div class="form-group">
+                    <label>Display Name</label>
+                    <input type="text" id="edit-field-fullname" value="Creative Developer">
+                </div>
+                <div class="form-group">
+                    <label>Username Handle</label>
+                    <input type="text" id="edit-field-username" value="creative_developer">
+                </div>
+                <div class="form-group">
+                    <label>Biography Paragraph</label>
+                    <textarea id="edit-field-bio" rows="3">Constructing scalable component views across responsive layers layout structures dynamically.</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Profile Avatar Data URL</label>
+                    <input type="text" id="edit-field-avatar" value="https://picsum.photos/id/1005/150/150">
+                </div>
+                <button class="modal-action-btn" onclick="saveProfileChanges()">Commit Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INTERACTIVE POPUP MODAL SCREEN: FOLLOWING/FOLLOWERS VIEW WINDOW -->
+    <div class="generic-modal-overlay" id="following-list-modal-view">
+        <div class="generic-modal-box">
+            <div class="modal-box-header">
+                <span id="following-modal-title">Following Connections</span>
+                <button class="close-modal-icon" onclick="document.getElementById('following-list-modal-view').style.display='none'">&times;</button>
+            </div>
+            <div class="modal-box-body" id="following-list-render-target">
+                <!-- User connections map here dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- FULL SCREEN STORIES OVERLAY SYSTEM -->
+    <div class="story-overlay" id="story-viewer-modal">
+        <div class="story-progress-bar"><div class="story-progress-fill" id="story-bar-fill"></div></div>
+        <div class="story-header">
+            <div class="story-header-left">
+                <img src="" id="story-avatar-target">
+                <span id="story-username-target">username</span>
+            </div>
+            <button class="story-close" onclick="closeStory()">&times;</button>
+        </div>
+        <img src="" class="story-content-target" id="story-image-element">
+    </div>
+
+    <!-- NOTIFICATIONS LOG PANEL LIST OVERLAY -->
+    <div class="notif-screen-overlay" id="notification-center-panel">
+        <div class="notif-container" id="notif-list-render-target"></div>
+    </div>
+
+    <!-- GLOBAL DYNAMIC COMMENTS DRAWER BOTTOM SHEET -->
+    <div class="comments-drawer-overlay" id="global-comments-sheet" onclick="closeCommentsDrawer(event)">
+        <div class="comments-drawer-container" onclick="event.stopPropagation()">
+            <div class="drawer-header">
+                <span>Comments</span>
+                <button class="close-btn" onclick="toggleCommentsDrawer(false)">&times;</button>
+            </div>
+            <div class="drawer-stream" id="drawer-messages-stream-target"></div>
+            <div class="drawer-input-bar">
+                <input type="text" class="drawer-field" id="drawer-input-text-box" placeholder="Add a comment as you..." oninput="document.getElementById('drawer-post-btn').disabled = this.value.trim() === ''">
+                <button class="drawer-submit-btn" id="drawer-post-btn" onclick="submitDrawerComment()" disabled>Post</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SCREENS CONTAINER STREAM ================= -->
+
+    <!-- SCREEN 1: HOME FEED -->
+    <main class="app-view active-screen" id="view-feed">
+        <section class="stories-container">
+            <div class="story my-own-story" id="my-story-circle-node" onclick="viewMyStory()">
+                <div class="story-ring"><img src="https://picsum.photos/id/1005/80/80" id="my-story-avatar-img"></div>
+                <p>Your Story</p>
+                <div class="add-story-overlay-btn" onclick="triggerLocalStoryUpload(event)"><i class="fa-solid fa-plus"></i></div>
+                <input type="file" id="story-file-hidden-input" accept="image/*" class="hidden-input" onchange="processAndPublishNewStory(this)">
+            </div>
+            
+            <div class="story" onclick="openStory('coder_life', 'https://picsum.photos/id/64/80/80', 'https://images.unsplash.com/photo-1618401471353-b98aedd07871?w=500')">
+                <div class="story-ring"><img src="https://picsum.photos/id/64/80/80"></div><p>coder_life</p>
+            </div>
+            <div class="story" onclick="openStory('travel_bot', 'https://picsum.photos/id/338/80/80', 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500')">
+                <div class="story-ring"><img src="https://picsum.photos/id/338/80/80"></div><p>travel_bot</p>
+            </div>
+        </section>
+
+        <section class="feed" id="feed-posts-stream">
+            <article class="post" id="post-node-1">
+                <div class="post-header">
+                    <div class="post-user-info" onclick="navigateToProfile('coder_life')">
+                        <img src="https://picsum.photos/id/64/80/80">
+                        <span class="username">coder_life</span>
+                    </div>
+                    <i class="fa-solid fa-ellipsis"></i>
+                </div>
+                <video src="https://assets.mixkit.co/videos/preview/mixkit-neon-light-from-a-tunnel-41764-large.mp4" class="post-media" controls muted loop></video>
+                <div class="post-actions">
+                    <div class="action-left">
+                        <i class="fa-regular fa-heart" onclick="runLike(this, 'c-1', 'post-node-1')"></i>
+                        <i class="fa-regular fa-comment" onclick="toggleCommentsDrawer(true, 'post-node-1')"></i>
+                        <i class="fa-solid fa-retweet" onclick="triggerRepost('coder_life', 'https://assets.mixkit.co/videos/preview/mixkit-neon-light-from-a-tunnel-41764-large.mp4', 'video', '🚀 Native deployment modules completed.', this)"></i>
+                    </div>
+                    <i class="fa-regular fa-bookmark"></i>
+                </div>
+                <div class="post-content">
+                    <span class="likes-count" id="c-1" onclick="showLikesAlert('post-node-1')">482 likes</span>
+                    <p class="caption"><span class="username">coder_life</span>🚀 Native deployment modules completed. Click my name to see my profile page structure!</p>
+                    <span class="view-all-comments-trigger" onclick="toggleCommentsDrawer(true, 'post-node-1')">View comments inside drawer sheet...</span>
+                    <ul class="comments-list" id="list-c-1"></ul>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <!-- SCREEN 2: SEARCH SYSTEM -->
+    <main class="app-view" id="view-search">
+        <div class="search-wrapper">
+            <input type="text" class="search-bar-input" placeholder="🔍 Search creators, tags, reels...">
+            <div class="explore-grid">
+                <img src="https://picsum.photos/id/237/200/200" onclick="navigateToProfile('travel_bot')">
+                <video src="https://assets.mixkit.co/videos/preview/mixkit-waves-breaking-in-the-ocean-1527-large.mp4" autoplay muted loop></video>
+                <img src="https://picsum.photos/id/1024/200/200">
+            </div>
+        </div>
+    </main>
+
+    <!-- SCREEN 3: REAL FILE GALLERY UPLOAD STUDIO -->
+    <main class="app-view" id="view-upload">
+        <div class="upload-wrapper">
+            <div class="preview-box" id="upload-preview-area">
+                <i class="fa-solid fa-cloud-arrow-up" id="upload-icon-fallback" style="font-size: 48px; margin-bottom: 10px;"></i>
+                <p id="upload-text-fallback">Tap below to choose media from device library</p>
+                <img id="render-target-img">
+                <video id="render-target-vid" controls muted></video>
+            </div>
+            <label class="file-select-btn">
+                Open Local Device Gallery
+                <input type="file" class="hidden-input" id="gallery-file-input" accept="image/*,video/*" onchange="processGalleryFile(this)">
+            </label>
+            <textarea class="caption-textarea" id="form-caption-text" placeholder="Write an awesome description for your new post..."></textarea>
+            <button class="share-btn" onclick="executePostPublish()">Publish to Live Feed</button>
+        </div>
+    </main>
+
+    <!-- SCREEN 4: DIRECT MESSAGES ENGINE -->
+    <main class="app-view" id="view-messages">
+        <section class="dm-stream" id="dm-inbox-list-view">
+            <div class="dm-list-item" onclick="openDirectMessage('coder_life', 'https://picsum.photos/id/64/80/80')">
+                <img src="https://picsum.photos/id/64/80/80">
+                <div class="dm-info">
+                    <div class="dm-name">coder_life</div>
+                    <div class="dm-preview" id="preview-coder_life">Tap to view chat records or drop voice notes...</div>
+                </div>
+            </div>
+            <div class="dm-list-item" onclick="openDirectMessage('travel_bot', 'https://picsum.photos/id/338/80/80')">
+                <img src="https://picsum.photos/id/338/80/80">
+                <div class="dm-info">
+                    <div class="dm-name">travel_bot</div>
+                    <div class="dm-preview" id="preview-travel_bot">Active 5m ago</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="chat-window" id="active-chat-window">
+            <div class="chat-messages-stream" id="chat-messages-render-target"></div>
+            <div class="chat-input-bar">
+                <input type="text" class="chat-input-field" id="chat-typebox" placeholder="Message..." oninput="toggleInputMode(this)" onkeydown="if(event.key === 'Enter') sendChatMessage()">
+                <button class="chat-send-btn" id="chat-send-text-action" onclick="sendChatMessage()">Send</button>
+                <button class="mic-hold-btn" id="chat-mic-action" onclick="handleVoiceRecording()"><i class="fa-solid fa-microphone"></i></button>
+            </div>
+        </section>
+    </main>
+
+    <!-- SCREEN 5: UNIVERSAL PROFILES COMPILER ENGINE -->
+    <main class="app-view" id="view-profile">
+        <section class="profile-meta-row">
+            <div class="profile-avatar-wrapper"><img src="https://picsum.photos/id/1005/150/150" id="prof-avatar-field"></div>
+            <div class="stats-group">
+                <div class="stat-clickable">
+                    <div class="stat-num" id="prof-posts-count">1</div>
+                    <div class="stat-label">Posts</div>
+                </div>
+                <!-- FOLLOWING ACTIONS MOUNT CLICKS -->
+                <div class="stat-clickable" onclick="openFollowingConnectionsModal('Followers')">
+                    <div class="stat-num" id="prof-followers-count">984</div>
+                    <div class="stat-label">Followers</div>
+                </div>
+                <div class="stat-clickable" onclick="openFollowingConnectionsModal('Following')">
+                    <div class="stat-num" id="prof-following-count">142</div>
+                    <div class="stat-label">Following</div>
+                </div>
+            </div>
+        </section>
+        <section class="profile-bio">
+            <h1 id="prof-displayname-field">Creative Developer</h1>
+            <p id="prof-biotext-field">Constructing scalable component views dynamically.</p>
+        </section>
+        
+        <div class="profile-actions-row" id="profile-interaction-buttons">
+            <!-- Populated conditionally via Script layout engine -->
+        </div>
+
+        <div class="profile-gallery-tabs"><i class="fa-solid fa-table-cells active-tab"></i></div>
+        <div class="explore-grid" id="profile-gallery-stream"></div>
+    </main>
+
+    <!-- NAVIGATION BAR BOTTOM -->
+    <nav class="bottom-nav">
+        <i class="fa-solid fa-house active-icon" onclick="switchTab('feed', this)"></i>
+        <i class="fa-solid fa-magnifying-glass" onclick="switchTab('search', this)"></i>
+        <i class="fa-regular fa-square-plus" onclick="switchTab('upload', this)"></i>
+        <i class="fa-regular fa-paper-plane" onclick="switchTab('messages', this)"></i>
+        <img src="https://picsum.photos/id/1005/50/50" id="global-nav-user-avatar" onclick="navigateToProfile('creative_developer', this)">
+    </nav>
+
+    <!-- ================= APPLICATION ENGINE SCRIPT CONTROLS ================= -->
+    <script>
+        let userPostCounter = 1;
+        let stagingMediaDataUrl = ""; 
+        let stagingMediaType = ""; 
+        let storyTimer = null;
+        let mySavedStoryAssetUrl = ""; 
+        let currentProfileBrowsingHandle = "creative_developer";
+
+        let postDataLog = {
+            'post-node-1': {
+                likes: ['coder_life', 'travel_bot', 'alex_tech'],
+                comments: [
+                    { user: 'travel_bot', text: 'Stunning layout presentation framework!' },
+                    { user: 'coder_life', text: 'Clean execution parameters.' }
+                ]
+            }
+        };
+
+        let currentOpenCommentPostId = '';
+
+        let notificationDatabase = [
+            { user: 'coder_life', type: 'like', target: 'your status post', time: '2m ago', avatar: 'https://picsum.photos/id/64/80/80' },
+            { user: 'travel_bot', type: 'comment', target: '"Stunning layout presentation..."', time: '5m ago', avatar: 'https://picsum.photos/id/338/80/80' }
+        ];
+
+        // Central Local Registry Database for Users Model Architecture
+        const usersDatabase = {
+            'creative_developer': { 
+                username: 'creative_developer', displayName: 'Creative Developer', followers: '1,240', following: '142', 
+                bio: '📱 Live recording architectures.<br>🛠️ Written natively inside Acode panels.', 
+                avatar: 'https://picsum.photos/id/1005/150/150', posts: [],
+                connectionsList: [
+                    { username: 'coder_life', fullname: 'Software Generalist', avatar: 'https://picsum.photos/id/64/80/80' },
+                    { username: 'travel_bot', fullname: 'Wanderlust Explorer', avatar: 'https://picsum.photos/id/338/80/80' }
+                ]
+            },
+            'coder_life': { 
+                username: 'coder_life', displayName: 'Software Generalist', followers: '48.2K', following: '310', 
+                bio: '💻 Tech Stack Architecture & Compilers.<br>☕ Fueled by logic.', 
+                avatar: 'https://picsum.photos/id/64/80/80', posts: ['https://assets.mixkit.co/videos/preview/mixkit-neon-light-from-a-tunnel-41764-large.mp4'],
+                connectionsList: [
+                    { username: 'creative_developer', fullname: 'Creative Developer', avatar: 'https://picsum.photos/id/1005/150/150' },
+                    { username: 'travel_bot', fullname: 'Wanderlust Explorer', avatar: 'https://picsum.photos/id/338/80/80' }
+                ]
+            },
+            'travel_bot': { 
+                username: 'travel_bot', displayName: 'Wanderlust Explorer', followers: '104K', following: '89', 
+                bio: '🏔️ High Altitude Expeditionary log grids.', 
+                avatar: 'https://picsum.photos/id/338/80/80', posts: ['https://picsum.photos/id/237/500/500'],
+                connectionsList: [
+                    { username: 'coder_life', fullname: 'Software Generalist', avatar: 'https://picsum.photos/id/64/80/80' }
+                ]
+            }
+        };
+
+        let chatDatabases = {
+            'coder_life': [{ sender: 'received', type: 'text', content: 'Yo! Did you test out the new gallery upload mechanics?' }],
+            'travel_bot': [{ sender: 'received', type: 'text', content: 'Hello explorer! Drop me a voice note whenever you want.' }]
+        };
+        let currentActiveChatUser = "";
+
+        // --- View Router Controller ---
+        function switchTab(targetView, navElement) {
+            document.getElementById('notification-center-panel').style.display = "none";
+            document.querySelectorAll('.app-view').forEach(view => view.classList.remove('active-screen'));
+            document.querySelectorAll('.bottom-nav i').forEach(i => i.classList.remove('active-icon', 'fa-solid'));
+            document.querySelectorAll('.bottom-nav img').forEach(img => img.classList.remove('active-icon'));
+            document.getElementById('active-chat-window').style.display = "none";
+            
+            document.querySelector('.bottom-nav i:nth-child(1)').classList.add('fa-regular');
+            document.querySelector('.bottom-nav i:nth-child(2)').classList.add('fa-solid');
+            document.querySelector('.bottom-nav i:nth-child(3)').classList.add('fa-regular');
+            document.querySelector('.bottom-nav i:nth-child(4)').classList.add('fa-regular');
+
+            const brand = document.getElementById('header-branding');
+            const title = document.getElementById('header-title-text');
+            brand.style.display = "none"; title.style.display = "block";
+
+            if(targetView === 'feed') {
+                document.getElementById('view-feed').classList.add('active-screen');
+                brand.style.display = "block"; title.style.display = "none";
+                if(navElement) { navElement.classList.add('active-icon', 'fa-solid'); navElement.classList.remove('fa-regular'); }
+            } else if(targetView === 'search') {
+                document.getElementById('view-search').classList.add('active-screen');
+                title.innerText = "Explore"; if(navElement) navElement.classList.add('active-icon');
+            } else if(targetView === 'upload') {
+                document.getElementById('view-upload').classList.add('active-screen');
+                title.innerText = "New Post";
+                if(navElement) { navElement.classList.add('active-icon', 'fa-solid'); navElement.classList.remove('fa-regular'); }
+            } else if(targetView === 'messages') {
+                document.getElementById('view-messages').classList.add('active-screen');
+                title.innerText = "Inbox Messages";
+                if(navElement) { navElement.classList.add('active-icon', 'fa-solid'); navElement.classList.remove('fa-regular'); }
+            } else if(targetView === 'profile') {
+                document.getElementById('view-profile').classList.add('active-screen');
+                if(navElement) navElement.classList.add('active-icon');
+            }
+        }
+
+        // ================= EDIT PROFILE OVERLAY MODAL HANDLERS =================
+        function openEditProfileModal() {
+            const me = usersDatabase['creative_developer'];
+            document.getElementById('edit-field-fullname').value = me.displayName;
+            document.getElementById('edit-field-username').value = me.username;
+            document.getElementById('edit-field-bio').value = me.bio.replace(/<br>/g, '\n');
+            document.getElementById('edit-field-avatar').value = me.avatar;
+            document.getElementById('edit-profile-modal-view').style.display = 'flex';
+        }
+
+        function closeEditProfileModal() {
+            document.getElementById('edit-profile-modal-view').style.display = 'none';
+        }
+
+        function saveProfileChanges() {
+            const newName = document.getElementById('edit-field-fullname').value.trim();
+            const newUser = document.getElementById('edit-field-username').value.trim();
+            const newBio = document.getElementById('edit-field-bio').value.trim().replace(/\n/g, '<br>');
+            const newAv = document.getElementById('edit-field-avatar').value.trim();
+
+            if(!newName || !newUser) { alert("Fields cannot be empty!"); return; }
+
+            // Apply updates onto central memory record index values
+            usersDatabase['creative_developer'].displayName = newName;
+            usersDatabase['creative_developer'].username = newUser;
+            usersDatabase['creative_developer'].bio = newBio;
+            usersDatabase['creative_developer'].avatar = newAv;
+
+            // Live refresh profile view styling layers instantly
+            document.getElementById('my-story-avatar-img').src = newAv;
+            document.getElementById('global-nav-user-avatar').src = newAv;
+
+            closeEditProfileModal();
+            navigateToProfile('creative_developer');
+            alert("Local application identity schema modified successfully!");
+        }
+
+        // ================= FOLLOWING CONNECTIONS LIST MODAL ENGINE =================
+        function openFollowingConnectionsModal(titleContextString) {
+            document.getElementById('following-modal-title').innerText = titleContextString;
+            const targetListStream = document.getElementById('following-list-render-target');
+            targetListStream.innerHTML = "";
+
+            const targetUserObj = usersDatabase[currentProfileBrowsingHandle] || usersDatabase['creative_developer'];
+            const connections = targetUserObj.connectionsList || [];
+
+            if(connections.length === 0) {
+                targetListStream.innerHTML = `<p style="color:#8e8e8e; text-align:center; padding:12px;">No logged connections listed.</p>`;
+            } else {
+                connections.forEach((account, loopIndex) => {
+                    const row = document.createElement('div');
+                    row.className = "following-list-item";
+                    row.innerHTML = `
+                        <div class="user-row-meta" onclick="closeConnectionsAndGo('${account.username}')">
+                            <img src="${account.avatar}">
+                            <div class="user-row-names">
+                                <span class="user-row-username">${account.username}</span>
+                                <span class="user-row-fullname">${account.fullname}</span>
+                            </div>
+                        </div>
+                        <button class="unfollow-action-btn" onclick="removeConnectionNode(this, ${loopIndex})">Remove</button>
+                    `;
+                    targetListStream.appendChild(row);
+                });
+            }
+            document.getElementById('following-list-modal-view').style.display = 'flex';
+        }
+
+        function closeConnectionsAndGo(targetHandle) {
+            document.getElementById('following-list-modal-view').style.display = 'none';
+            navigateToProfile(targetHandle);
+        }
+
+        function removeConnectionNode(btnDomElement, indexReference) {
+            btnDomElement.parentElement.remove();
+            alert("Connection link truncated from sandbox buffer state.");
+        }
+
+        // --- Cross Profile Navigation Grid Matrix Compiler ---
+        function navigateToProfile(usernameString, navElement) {
+            currentProfileBrowsingHandle = usernameString;
+            const profileData = usersDatabase[usernameString] || usersDatabase['creative_developer'];
+            switchTab('profile', navElement || null);
+            
+            document.getElementById('header-title-text').innerText = profileData.username;
+            document.getElementById('prof-avatar-field').src = profileData.avatar;
+            document.getElementById('prof-displayname-field').innerText = profileData.displayName;
+            document.getElementById('prof-biotext-field').innerHTML = profileData.bio;
+            document.getElementById('prof-followers-count').innerText = profileData.followers;
+            document.getElementById('prof-following-count').innerText = profileData.following || '142';
+            
+            const actionContainer = document.getElementById('profile-interaction-buttons');
+            if(usernameString === 'creative_developer') {
+                actionContainer.innerHTML = `
+                    <button class="profile-btn" onclick="openEditProfileModal()">Edit Profile</button>
+                    <button class="profile-btn">Share Profile</button>
+                `;
+            } else {
+                actionContainer.innerHTML = `
+                    <button class="profile-btn" style="background:#0095f6; color:#fff; border:none;" onclick="alert('Following updated')">Follow</button>
+                    <button class="profile-btn" onclick="openDirectMessage('${profileData.username}', '${profileData.avatar}')">Message</button>
+                `;
+            }
+
+            const stream = document.getElementById('profile-gallery-stream'); stream.innerHTML = "";
+            if(usernameString === 'creative_developer') {
+                document.querySelectorAll('#feed-posts-stream .post-media').forEach(mediaNode => {
+                    let clonedTile = mediaNode.cloneNode(false);
+                    if(clonedTile.tagName === "VIDEO") { clonedTile.muted = true; clonedTile.autoplay = false; clonedTile.removeAttribute('controls'); }
+                    stream.appendChild(clonedTile);
+                });
+            } else {
+                profileData.posts.forEach(postUrl => {
+                    let tile = document.createElement(postUrl.includes('.mp4') ? 'video' : 'img');
+                    tile.src = postUrl; if(postUrl.includes('.mp4')) { tile.muted = true; }
+                    stream.appendChild(tile);
+                });
+            }
+            document.getElementById('prof-posts-count').innerText = stream.children.length;
+        }
+
+        // --- Story Posting Modules Mechanics ---
+        function triggerLocalStoryUpload(event) {
+            event.stopPropagation();
+            document.getElementById('story-file-hidden-input').click();
+        }
+
+        function processAndPublishNewStory(inputElement) {
+            const file = inputElement.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                mySavedStoryAssetUrl = e.target.result;
+                document.getElementById('my-story-circle-node').classList.add('has-active-story');
+                alert("Story asset registered cleanly!");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function viewMyStory() {
+            if (!mySavedStoryAssetUrl) { document.getElementById('story-file-hidden-input').click(); return; }
+            openStory('creative_developer', usersDatabase['creative_developer'].avatar, mySavedStoryAssetUrl);
+        }
+
+        // --- Dynamic Comment Drawer Controller Bottom Sheet Engine ---
+        function toggleCommentsDrawer(openBoolean, postIdString) {
+            const drawer = document.getElementById('global-comments-sheet');
+            if (openBoolean) { currentOpenCommentPostId = postIdString; drawer.style.display = "flex"; renderDrawerComments(); } 
+            else { drawer.style.display = "none"; }
+        }
+
+        function closeCommentsDrawer(e) { toggleCommentsDrawer(false); }
+
+        function renderDrawerComments() {
+            const stream = document.getElementById('drawer-messages-stream-target'); stream.innerHTML = "";
+            const currentData = postDataLog[currentOpenCommentPostId] || { likes: [], comments: [] };
+
+            if(currentData.comments.length === 0) {
+                stream.innerHTML = `<p style="color:#8e8e8e; text-align:center; padding: 20px;">No comments yet.</p>`; return;
+            }
+            currentData.comments.forEach(comment => {
+                const item = document.createElement('div'); item.className = 'drawer-comment-node';
+                let avatar = usersDatabase[comment.user]?.avatar || 'https://picsum.photos/id/1005/80/80';
+                item.innerHTML = `<img src="${avatar}"><div><span style="font-weight:700; margin-right:6px;">${comment.user}</span><span>${comment.text}</span></div>`;
+                stream.appendChild(item);
+            });
+        }
+
+        function submitDrawerComment() {
+            const box = document.getElementById('drawer-input-text-box'); const commentString = box.value.trim(); if(commentString === "") return;
+            if(!postDataLog[currentOpenCommentPostId]) postDataLog[currentOpenCommentPostId] = { likes: [], comments: [] };
+            postDataLog[currentOpenCommentPostId].comments.push({ user: usersDatabase['creative_developer'].username, text: commentString });
+
+            const mainFeedCommentsTarget = document.getElementById(`list-c-${currentOpenCommentPostId.split('-')[2] || '1'}`);
+            if (mainFeedCommentsTarget) {
+                const li = document.createElement('li'); li.className = 'comment-item';
+                li.innerHTML = `<span class="username" style="font-weight:500; margin-right:6px;">${usersDatabase['creative_developer'].username}</span><span>${commentString}</span>`;
+                mainFeedCommentsTarget.appendChild(li);
+            }
+            box.value = ""; document.getElementById('drawer-post-btn').disabled = true; renderDrawerComments();
+        }
+
+        function toggleNotificationView() {
+            const targetPanel = document.getElementById('notification-center-panel');
+            if(targetPanel.style.display === "flex") targetPanel.style.display = "none";
+            else { targetPanel.style.display = "flex"; renderNotificationLog(); }
+        }
+
+        function renderNotificationLog() {
+            const container = document.getElementById('notif-list-render-target'); container.innerHTML = "";
+            notificationDatabase.forEach(item => {
+                const node = document.createElement('div'); node.className = 'notif-item';
+                node.innerHTML = `<img src="${item.avatar}"><div><strong>${item.user}</strong> ${item.type === 'like' ? 'liked your post' : 'commented'}: ${item.target}</div><div class="notif-timestamp">${item.time}</div>`;
+                container.appendChild(node);
+            });
+            document.getElementById('notif-count-ui').style.display = "none";
+        }
+
+        function triggerRepost(ownerName, assetUrl, assetType, captionSourceText, iconElement) {
+            if(iconElement.classList.contains('reposted')) return; iconElement.classList.add('reposted');
+            userPostCounter++; const repostUid = "post-node-" + userPostCounter;
+            let displayMediaMarkup = assetType === "image" ? `<img src="${assetUrl}" class="post-media">` : `<video src="${assetUrl}" class="post-media" controls muted loop></video>`;
+            postDataLog[repostUid] = { likes: ['creative_developer'], comments: [] };
+
+            const repostStructureHTML = `
+                <article class="post" id="${repostUid}">
+                    <div class="repost-badge"><i class="fa-solid fa-retweet"></i> ${usersDatabase['creative_developer'].username} reposted</div>
+                    <div class="post-header"><div class="post-user-info" onclick="navigateToProfile('${ownerName}')"><img src="${usersDatabase[ownerName]?.avatar || 'https://picsum.photos/id/64/80/80'}"><span class="username">${ownerName}</span></div><i class="fa-solid fa-ellipsis"></i></div>
+                    ${displayMediaMarkup}
+                    <div class="post-actions"><div class="action-left"><i class="fa-regular fa-heart" onclick="runLike(this, 'lc-${repostUid}', '${repostUid}')"></i><i class="fa-regular fa-comment" onclick="toggleCommentsDrawer(true, '${repostUid}')"></i></div></div>
+                    <div class="post-content"><span class="likes-count" id="lc-${repostUid}" onclick="showLikesAlert('${repostUid}')">1 like</span><p class="caption"><span class="username">${ownerName}</span>${captionSourceText}</p><span class="view-all-comments-trigger" onclick="toggleCommentsDrawer(true, '${repostUid}')">View comments...</span><ul class="comments-list" id="list-c-${userPostCounter}"></ul></div>
+                </article>
+            `;
+            document.getElementById('feed-posts-stream').insertAdjacentHTML('afterbegin', repostStructureHTML);
+        }
+
+        function processGalleryFile(inputElement) {
+            const file = inputElement.files[0]; if (!file) return;
+            stagingMediaType = file.type.startsWith('video') ? 'video' : 'image';
+            document.getElementById('render-target-img').style.display = "none"; document.getElementById('render-target-vid').style.display = "none";
+            document.getElementById('upload-icon-fallback').style.display = "none"; document.getElementById('upload-text-fallback').style.display = "none";
+            const fileReader = new FileReader();
+            fileReader.onload = function(e) {
+                stagingMediaDataUrl = e.target.result;
+                if(stagingMediaType === 'image') { const img = document.getElementById('render-target-img'); img.src = stagingMediaDataUrl; img.style.display = "block"; } 
+                else { const vid = document.getElementById('render-target-vid'); vid.src = stagingMediaDataUrl; vid.style.display = "block"; vid.play(); }
+            };
+            fileReader.readAsDataURL(file);
+        }
+
+        function executePostPublish() {
+            const captionText = document.getElementById('form-caption-text').value.trim(); if(!stagingMediaDataUrl) return;
+            userPostCounter++; const uniqueId = "post-node-" + userPostCounter;
+            let mediaMarkup = stagingMediaType === "image" ? `<img src="${stagingMediaDataUrl}" class="post-media">` : `<video src="${stagingMediaDataUrl}" class="post-media" controls muted loop></video>`;
+            postDataLog[uniqueId] = { likes: [], comments: [] };
+
+            const postHTML = `
+                <article class="post" id="${uniqueId}">
+                    <div class="post-header"><div class="post-user-info" onclick="navigateToProfile('${usersDatabase['creative_developer'].username}')"><img src="${usersDatabase['creative_developer'].avatar}"><span class="username">${usersDatabase['creative_developer'].username}</span></div><i class="fa-solid fa-ellipsis"></i></div>
+                    ${mediaMarkup}
+                    <div class="post-actions"><div class="action-left"><i class="fa-regular fa-heart" onclick="runLike(this, 'lc-${uniqueId}', '${uniqueId}')"></i><i class="fa-regular fa-comment" onclick="toggleCommentsDrawer(true, '${uniqueId}')"></i></div></div>
+                    <div class="post-content"><span class="likes-count" id="lc-${uniqueId}" onclick="showLikesAlert('${uniqueId}')">0 likes</span><p class="caption"><span class="username">${usersDatabase['creative_developer'].username}</span>${captionText || "New Upload asset Grid."}</p><span class="view-all-comments-trigger" onclick="toggleCommentsDrawer(true, '${uniqueId}')">View comments...</span><ul class="comments-list" id="list-c-${userPostCounter}"></ul></div>
+                </article>
+            `;
+            document.getElementById('feed-posts-stream').insertAdjacentHTML('afterbegin', postHTML);
+            document.getElementById('form-caption-text').value = ""; document.getElementById('gallery-file-input').value = "";
+            document.getElementById('upload-icon-fallback').style.display = "block"; document.getElementById('upload-text-fallback').style.display = "block";
+            stagingMediaDataUrl = ""; switchTab('feed', document.querySelector('.bottom-nav i:nth-child(1)'));
+        }
+
+        function openDirectMessage(username, avatarUrl) {
+            switchTab('messages', document.querySelector('.bottom-nav i:nth-child(4)')); currentActiveChatUser = username;
+            document.getElementById('header-title-text').innerText = "chat: " + username; document.getElementById('active-chat-window').style.display = "flex";
+            if (!chatDatabases[username]) chatDatabases[username] = []; renderChatHistory();
+        }
+
+        function renderChatHistory() {
+            const container = document.getElementById('chat-messages-render-target'); container.innerHTML = "";
+            chatDatabases[currentActiveChatUser].forEach(msg => {
+                const bubble = document.createElement('div'); bubble.className = `msg-bubble ${msg.sender}`;
+                if(msg.type === 'text') { bubble.innerText = msg.content; } 
+                else if(msg.type === 'audio') { bubble.innerHTML = `<div class="voice-note-bubble ${msg.sender}"><i class="fa-solid fa-play"></i><div class="voice-wave-bar"></div><span style="font-size:10px; opacity:0.7;">Voice Note</span></div>`; }
+                container.appendChild(bubble);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function toggleInputMode(box) {
+            const s = document.getElementById('chat-send-text-action'); const m = document.getElementById('chat-mic-action');
+            if(box.value.trim() !== "") { s.style.display = "block"; m.style.display = "none"; } else { s.style.display = "none"; m.style.display = "flex"; }
+        }
+
+        function sendChatMessage() {
+            const box = document.getElementById('chat-typebox'); const txt = box.value.trim(); if(txt === "") return;
+            chatDatabases[currentActiveChatUser].push({ sender: 'sent', type: 'text', content: txt }); renderChatHistory(); box.value = ""; toggleInputMode(box);
+        }
+
+        function handleVoiceRecording() {
+            chatDatabases[currentActiveChatUser].push({ sender: 'sent', type: 'audio', content: 'fallback' }); renderChatHistory();
+        }
+
+        function openStory(username, avatarUrl, storyImgUrl) {
+            const overlay = document.getElementById('story-viewer-modal'); const progressFill = document.getElementById('story-bar-fill');
+            document.getElementById('story-avatar-target').src = avatarUrl; document.getElementById('story-username-target').innerText = username;
+            document.getElementById('story-image-element').src = storyImgUrl; overlay.style.display = "flex"; progressFill.style.width = "0%";
+            let start = null;
+            function animateBar(timestamp) {
+                if (!start) start = timestamp; let progress = timestamp - start; let percentage = Math.min((progress / 4000) * 100, 100);
+                progressFill.style.width = percentage + "%"; if (progress < 4000) { storyTimer = requestAnimationFrame(animateBar); } else { closeStory(); }
+            }
+            storyTimer = requestAnimationFrame(animateBar);
+        }
+        function closeStory() { document.getElementById('story-viewer-modal').style.display = "none"; cancelAnimationFrame(storyTimer); }
+        function showLikesAlert(postId) { const data = postDataLog[postId] || { likes: [] }; alert("Liked by: " + data.likes.join(', ')); }
+        
+        function runLike(icon, counterId, postId) {
+            const countDisplay = document.getElementById(counterId); let total = parseInt(countDisplay.innerText.replace(/,/g, ''));
+            let me = usersDatabase['creative_developer'].username;
+            if (icon.classList.contains('fa-regular')) { 
+                icon.className = "fa-solid fa-heart liked"; total++; if(postDataLog[postId]) postDataLog[postId].likes.push(me);
+            } else { 
+                icon.className = "fa-regular fa-heart"; total--; if(postDataLog[postId]) postDataLog[postId].likes = postDataLog[postId].likes.filter(u => u !== me);
+            }
+            countDisplay.innerText = total.toLocaleString() + " likes";
+        }
+    </script>
+</body>
+</html>
